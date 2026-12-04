@@ -50,17 +50,24 @@ jobs:
         id: meta
         run: echo "tag=sha-$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
 
+      # AWS + ECR are reachable only on a push to main. Dependabot PRs (and any
+      # fork PR) run with a read-only GITHUB_TOKEN and no OIDC id-token, so
+      # assuming the deploy role would fail with "Could not load credentials from
+      # any providers". On PRs we skip AWS entirely and only build the image to
+      # verify the Dockerfile still compiles.
       - uses: aws-actions/configure-aws-credentials@v4
+        if: github.event_name == 'push'
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Login to Amazon ECR
         id: ecr
+        if: github.event_name == 'push'
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Ensure ECR repository exists
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: |
           aws ecr describe-repositories --repository-names "${ECR_REPO}" >/dev/null 2>&1 \
             || aws ecr create-repository --repository-name "${ECR_REPO}" \
@@ -73,10 +80,10 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          # PRs build only (verify the Dockerfile); main also pushes.
-          push: ${{ github.ref == 'refs/heads/main' }}
-          tags: |
-            ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ steps.meta.outputs.tag }}
+          # PRs build-and-load locally (verify the Dockerfile); main pushes to ECR.
+          push: ${{ github.event_name == 'push' }}
+          load: ${{ github.event_name != 'push' }}
+          tags: ${{ github.event_name == 'push' && format('{0}/{1}:{2}', steps.ecr.outputs.registry, env.ECR_REPO, steps.meta.outputs.tag) || format('{0}:{1}', env.ECR_REPO, steps.meta.outputs.tag) }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
