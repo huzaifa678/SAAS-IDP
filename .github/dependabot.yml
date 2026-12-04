@@ -1,0 +1,62 @@
+version: 2
+updates:
+  # --- Node deps (yarn 4 workspaces monorepo, Backstage). ---
+  # Backstage is the classic "a partial bump breaks the app" case: the whole @backstage/*
+  # family releases in lockstep and mismatched versions fail to build/boot. So every
+  # related family is GROUPED into one atomic PR (one coherent yarn.lock), majors are held
+  # back for a manual `backstage-cli versions:bump` migration, and versioning-strategy
+  # keeps package.json ranges and yarn.lock from drifting apart. CI (tsc + repo test +
+  # repo build) must pass on the PR before it can merge — that is what actually guarantees
+  # a bump won't crash the app.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    groups:
+      # The Backstage platform + community + roadie plugins move together or not at all.
+      backstage:
+        patterns:
+          - "@backstage/*"
+          - "@backstage-community/*"
+          - "@roadiehq/*"
+        update-types: ["minor", "patch"]
+      # OpenTelemetry SDK packages must share a version (mismatch breaks the SDK).
+      opentelemetry:
+        patterns: ["@opentelemetry/*"]
+        update-types: ["minor", "patch"]
+      types:
+        patterns: ["@types/*"]
+        update-types: ["minor", "patch"]
+      # Everything else (small, independent libs) in one minor/patch PR.
+      npm-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # Backstage majors are breaking and are migrated by hand with
+      # `yarn backstage-cli versions:bump`, never auto-bumped package-by-package.
+      - dependency-name: "@backstage/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@backstage-community/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@roadiehq/*"
+        update-types: ["version-update:semver-major"]
+      # TypeScript is pinned to the ~5.4 line Backstage supports — majors break the build.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
