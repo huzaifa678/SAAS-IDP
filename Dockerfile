@@ -1,4 +1,4 @@
-FROM public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS build
+FROM public.ecr.aws/docker/library/node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS build
 
 # Patch Debian OS packages
 RUN apt-get update && \
@@ -19,7 +19,7 @@ RUN yarn install --immutable
 COPY . .
 RUN yarn tsc && yarn build:all
 
-FROM public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392
+FROM public.ecr.aws/docker/library/node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
 
 # Patch Debian OS packages and install runtime dependencies
 RUN apt-get update && \
